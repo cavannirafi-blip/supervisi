@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supervisi Maju - Sistem Supervisi Akademik & Laporan A4</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter & Times New Roman untuk Dokumen Resmi -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['"Times New Roman"', 'Times', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Styling Khusus untuk Kertas A4 (210mm x 297mm) */
+        .a4-paper {
+            width: 210mm;
+            min-height: 297mm;
+            max-height: 297mm;
+            padding: 12mm 15mm;
+            margin: 0 auto;
+            background: white;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            font-family: 'Times New Roman', Times, serif;
+            color: #000;
+            position: relative;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        /* Responsif Wrapper untuk Layar Kecil agar A4 tetap proporsional */
+        .a4-preview-wrapper {
+            overflow-x: auto;
+            padding-bottom: 1.5rem;
+        }
+
+        /* Aturan Cetak (Print / Save as PDF) agar Pas 1 Lembar Kertas A4 */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+            body {
+                background: white !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #tab-laporan {
+                display: block !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .a4-preview-wrapper {
+                overflow: visible !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .a4-paper {
+                width: 210mm !important;
+                height: 297mm !important;
+                max-height: 297mm !important;
+                padding: 11mm 14mm !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+                border: none !important;
+                page-break-after: avoid;
+                page-break-before: avoid;
+            }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container (Pengganti alert) -->
+    <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- Header / Navbar Utama -->
+    <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-3">
+                <!-- Brand & Portal Info -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-blue-600 text-white p-2.5 rounded-xl shadow-md shadow-blue-600/20">
+                            <i data-lucide="clipboard-check" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h1 class="text-lg font-bold text-slate-900 tracking-tight">Supervisi Maju</h1>
+                                <span class="px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full">v2.0 A4 & Cloud</span>
+                            </div>
+                            <a href="https://supervisi-maju.vercel.app/" target="_blank" rel="noopener noreferrer" class="text-xs text-slate-500 hover:text-blue-600 flex items-center gap-1 transition">
+                                <span>supervisi-maju.vercel.app</span>
+                                <i data-lucide="external-link" class="w-3 h-3"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Navigasi Tab Dashboard -->
+                <nav class="flex bg-slate-100 p-1 rounded-xl border border-slate-200/80 overflow-x-auto">
+                    <button onclick="switchTab('input')" id="btn-tab-input" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-blue-600 shadow-sm whitespace-nowrap">
+                        <i data-lucide="edit-3" class="w-4 h-4"></i>
+                        <span>1. Input Penilaian</span>
+                    </button>
+                    <button onclick="switchTab('laporan')" id="btn-tab-laporan" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap">
+                        <i data-lucide="file-text" class="w-4 h-4"></i>
+                        <span>2. Hasil Laporan (1 Lembar A4)</span>
+                    </button>
+                    <button onclick="switchTab('gdrive')" id="btn-tab-gdrive" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap">
+                        <i data-lucide="hard-drive" class="w-4 h-4 text-emerald-600"></i>
+                        <span>3. Integrasi Google Drive</span>
+                        <span id="badge-arsip-count" class="ml-1 px-1.5 py-0.2 text-[11px] bg-blue-100 text-blue-700 rounded-full font-bold">0</span>
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ===================================================================== -->
+        <!-- TAB 1: DASHBOARD INTERAKTIF & INPUT PENILAIAN SUPERVISI               -->
+        <!-- ===================================================================== -->
+        <section id="tab-input" class="no-print space-y-6">
+            
+            <!-- Ringkasan Skor Real-Time (KPI Cards) -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                    <div class="p-3 bg-blue-50 text-blue-600 rounded-xl">
+                        <i data-lucide="calculator" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-slate-500">Total Skor</p>
+                        <p class="text-xl font-bold text-slate-900"><span id="kpi-skor">0</span> <span class="text-xs font-normal text-slate-400">/ <span id="kpi-max">60</span></span></p>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                    <div class="p-3 bg-indigo-50 text-indigo-600 rounded-xl">
+                        <i data-lucide="percent" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-slate-500">Nilai Akhir (%)</p>
+                        <p class="text-xl font-bold text-indigo-600" id="kpi-persen">0.0%</p>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                    <div class="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
+                        <i data-lucide="award" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-slate-500">Predikat Mutu</p>
+                        <p class="text-lg font-bold text-emerald-700" id="kpi-predikat">Belum Dinilai</p>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-center">
+                    <button onclick="switchTab('laporan')" class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                        <i data-lucide="eye" class="w-4 h-4"></i>
+                        <span>Lihat Lembar A4</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Kolom Kiri: Identitas & Kop Sekolah (5 Kolom) -->
+                <div class="lg:col-span-5 space-y-6">
+                    <!-- Card Kop Surat Sekolah -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="building-2" class="w-4 h-4 text-blue-600"></i>
+                                <h2 class="font-bold text-sm text-slate-800">Kop Surat Instansi / Sekolah</h2>
+                            </div>
+                            <span class="text-[11px] text-slate-500">Tampil di Kertas A4</span>
+                        </div>
+                        <div class="p-5 space-y-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Instansi / Dinas Pendidikan</label>
+                                <input type="text" id="inp-instansi" oninput="updateReport()" value="PEMERINTAH PROVINSI / DINAS PENDIDIKAN" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Satuan Pendidikan (Sekolah)</label>
+                                <input type="text" id="inp-sekolah" oninput="updateReport()" value="SMA NEGERI 1 MAJU BERSAMA" class="w-full px-3 py-2 text-sm font-bold border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Alamat & Kontak Sekolah</label>
+                                <input type="text" id="inp-alamat" oninput="updateReport()" value="Jl. Pendidikan No. 45, Telp. (021) 555-0192 | Website: https://supervisi-maju.vercel.app/" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card Identitas Guru & Supervisor -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="user-check" class="w-4 h-4 text-blue-600"></i>
+                                <h2 class="font-bold text-sm text-slate-800">Identitas Subjek Supervisi</h2>
+                            </div>
+                            <button type="button" onclick="fillDemoData()" class="text-xs font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 px-2.5 py-1 rounded-lg transition">
+                                Isi Contoh Data
+                            </button>
+                        </div>
+                        <div class="p-5 space-y-3.5">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Guru yang Disupervisi <span class="text-rose-500">*</span></label>
+                                <input type="text" id="inp-guru" oninput="updateReport()" placeholder="Contoh: Drs. Ahmad Fauzi, M.Pd." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">NIP / NUPTK Guru</label>
+                                    <input type="text" id="inp-nip-guru" oninput="updateReport()" placeholder="19850412 201001 1 009" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Pangkat / Golongan</label>
+                                    <input type="text" id="inp-pangkat" oninput="updateReport()" placeholder="Pembina / IV.a" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Mata Pelajaran <span class="text-rose-500">*</span></label>
+                                    <input type="text" id="inp-mapel" oninput="updateReport()" placeholder="Matematika / IPA" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas / Semester</label>
+                                    <input type="text" id="inp-kelas" oninput="updateReport()" placeholder="XI IPA 2 / Ganjil" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Supervisi</label>
+                                    <input type="date" id="inp-tanggal" oninput="updateReport()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Tahun Pelajaran</label>
+                                    <input type="text" id="inp-tapel" oninput="updateReport()" value="2026 / 2027" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                                </div>
+                            </div>
+                            <hr class="border-slate-100 my-2">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kepala Sekolah / Supervisor</label>
+                                <input type="text" id="inp-kepsek" oninput="updateReport()" placeholder="Hj. Siti Aminah, S.Pd., M.M." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">NIP Kepala Sekolah / Supervisor</label>
+                                <input type="text" id="inp-nip-kepsek" oninput="updateReport()" placeholder="19720817 199802 2 003" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kolom Kanan: Instrumen Penilaian Supervisi (7 Kolom) -->
+                <div class="lg:col-span-7 space-y-6">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <h2 class="font-bold text-sm text-slate-800">Instrumen Penilaian Supervisi Akademik</h2>
+                                <p class="text-xs text-slate-500">Skala: 1 = Kurang, 2 = Cukup, 3 = Baik, 4 = Amat Baik</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="setAllScores(4)" class="text-xs font-medium px-2.5 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg border border-emerald-200 transition">
+                                    Set Semua 4
+                                </button>
+                                <button type="button" onclick="setAllScores(3)" class="text-xs font-medium px-2.5 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg border border-blue-200 transition">
+                                    Set Semua 3
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Container Daftar Aspek Instrumen -->
+                        <div id="instrument-form-container" class="p-5 space-y-6">
+                            <!-- Di-render dinamis oleh JavaScript -->
+                        </div>
+                    </div>
+
+                    <!-- Catatan & Rekomendasi Otomatis -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="message-square-plus" class="w-4 h-4 text-blue-600"></i>
+                                <h2 class="font-bold text-sm text-slate-800">Catatan & Tindak Lanjut Supervisor</h2>
+                            </div>
+                            <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer">
+                                <input type="checkbox" id="chk-auto-rekomendasi" checked onchange="updateReport()" class="rounded text-blue-600 focus:ring-blue-500">
+                                <span>Rekomendasi Otomatis</span>
+                            </label>
+                        </div>
+                        <div class="p-5 space-y-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Temuan & Catatan Pembinaan</label>
+                                <textarea id="inp-catatan" rows="2" oninput="updateReport()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Catatan hasil observasi kelas..."></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Rekomendasi Tindak Lanjut</label>
+                                <textarea id="inp-rekomendasi" rows="2" oninput="updateReport()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Saran pengembangan kompetensi guru..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Bar Bawah -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                        <button type="button" onclick="resetForm()" class="px-4 py-2.5 text-sm font-medium text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition flex items-center gap-2">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                            <span>Reset Form</span>
+                        </button>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <button type="button" onclick="saveAndPreviewA4()" class="px-5 py-2.5 text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-sm transition flex items-center gap-2">
+                                <i data-lucide="file-check-2" class="w-4 h-4"></i>
+                                <span>Pratinjau Lembar A4</span>
+                            </button>
+                            <button type="button" onclick="saveToArchiveAndDrive()" class="px-5 py-2.5 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm transition flex items-center gap-2">
+                                <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+                                <span>Simpan & Hubungkan ke Drive</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 2: LAPORAN HASIL PENILAIAN FORMAT 1 LEMBAR KERTAS A4              -->
+        <!-- ===================================================================== -->
+        <section id="tab-laporan" class="hidden space-y-5">
+            <!-- Toolbar Kontrol Cetak & Simpan A4 (Sembunyi saat dicetak) -->
+            <div class="no-print bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex items-start sm:items-center gap-3">
+                    <div class="p-2.5 bg-blue-50 text-blue-600 rounded-xl shrink-0">
+                        <i data-lucide="printer" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-900">Pratinjau Dokumen Resmi 1 Lembar Kertas A4 (210 × 297 mm)</h2>
+                        <p class="text-xs text-slate-500">Siap dicetak langsung atau pilih <strong>"Save as PDF"</strong> pada dialog cetak, lalu unggah ke Google Drive.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button onclick="switchTab('input')" class="px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition flex items-center gap-1.5">
+                        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                        <span>Edit Data</span>
+                    </button>
+                    <button onclick="printA4Report()" class="px-4 py-2 text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-sm transition flex items-center gap-1.5">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        <span>Cetak / Simpan PDF (1 Lembar A4)</span>
+                    </button>
+                    <button onclick="saveAndOpenDrive()" class="px-4 py-2 text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm transition flex items-center gap-1.5">
+                        <i data-lucide="folder-up" class="w-4 h-4"></i>
+                        <span>Simpan & Buka Google Drive</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Wrapper Kertas A4 -->
+            <div class="a4-preview-wrapper">
+                <!-- LEMBAR KERTAS A4 (210mm x 297mm) -->
+                <div id="a4-sheet" class="a4-paper">
+                    <!-- KOP SURAT -->
+                    <div class="text-center border-b-[3px] border-double border-black pb-2 mb-3">
+                        <p id="a4-instansi" class="text-[11pt] font-bold uppercase tracking-wide leading-tight">PEMERINTAH PROVINSI / DINAS PENDIDIKAN</p>
+                        <h1 id="a4-sekolah" class="text-[14pt] font-bold uppercase tracking-wider leading-tight my-0.5">SMA NEGERI 1 MAJU BERSAMA</h1>
+                        <p id="a4-alamat" class="text-[8.5pt] italic leading-tight">Jl. Pendidikan No. 45, Telp. (021) 555-0192 | Website: https://supervisi-maju.vercel.app/</p>
+                    </div>
+
+                    <!-- JUDUL DOKUMEN -->
+                    <div class="text-center mb-3">
+                        <h2 class="text-[11.5pt] font-bold uppercase underline underline-offset-2">LAPORAN HASIL PENILAIAN SUPERVISI AKADEMIK</h2>
+                        <p class="text-[9.5pt]">Tahun Pelajaran: <span id="a4-tapel" class="font-semibold">2026 / 2027</span></p>
+                    </div>
+
+                    <!-- IDENTITAS GURU & SUPERVISOR (2 KOLOM RAPI) -->
+                    <table class="w-full text-[9.5pt] mb-3 leading-snug">
+                        <tr>
+                            <td class="w-[18%] font-semibold">Nama Guru</td>
+                            <td class="w-[2%]">:</td>
+                            <td class="w-[33%] font-bold" id="a4-guru">-</td>
+                            <td class="w-[18%] font-semibold">Mata Pelajaran</td>
+                            <td class="w-[2%]">:</td>
+                            <td class="w-[27%]" id="a4-mapel">-</td>
+                        </tr>
+                        <tr>
+                            <td class="font-semibold">NIP / NUPTK</td>
+                            <td>:</td>
+                            <td id="a4-nip-guru">-</td>
+                            <td class="font-semibold">Kelas / Semester</td>
+                            <td>:</td>
+                            <td id="a4-kelas">-</td>
+                        </tr>
+                        <tr>
+                            <td class="font-semibold">Pangkat / Gol.</td>
+                            <td>:</td>
+                            <td id="a4-pangkat">-</td>
+                            <td class="font-semibold">Hari / Tanggal</td>
+                            <td>:</td>
+                            <td id="a4-tanggal">-</td>
+                        </tr>
+                    </table>
+
+                    <!-- TABEL INSTRUMEN PENILAIAN SUPERVISI -->
+                    <table class="w-full border-collapse border border-black text-[9pt] mb-2.5">
+                        <thead>
+                            <tr class="bg-gray-100 text-center font-bold">
+                                <th class="border border-black py-1 px-1.5 w-[6%]">No</th>
+                                <th class="border border-black py-1 px-2 text-left w-[64%]">Komponen & Aspek Instrumen Supervisi Akademik</th>
+                                <th class="border border-black py-1 px-1 w-[10%]">Skor Maks</th>
+                                <th class="border border-black py-1 px-1 w-[10%]">Skor Perolehan</th>
+                                <th class="border border-black py-1 px-1 w-[10%]">Ket.</th>
+                            </tr>
+                        </thead>
+                        <tbody id="a4-table-body">
+                            <!-- Baris instrumen diisi dinamis oleh JavaScript agar presisi 1 halaman -->
+                        </tbody>
+                        <tfoot>
+                            <tr class="font-bold bg-gray-50">
+                                <td colspan="2" class="border border-black py-1 px-2 text-right">JUMLAH SKOR KESELURUHAN</td>
+                                <td class="border border-black py-1 px-1 text-center" id="a4-total-max">60</td>
+                                <td class="border border-black py-1 px-1 text-center" id="a4-total-skor">0</td>
+                                <td class="border border-black py-1 px-1 text-center" id="a4-persen-cell">0%</td>
+                            </tr>
+                            <tr class="font-bold">
+                                <td colspan="2" class="border border-black py-1 px-2 text-right">NILAI AKHIR & PREDIKAT KINERJA</td>
+                                <td colspan="3" class="border border-black py-1 px-2 text-center uppercase" id="a4-predikat-cell">BELUM DINILAI</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+
+                    <!-- KETERANGAN SKALA & REKAP SINGKAT -->
+                    <div class="text-[8pt] mb-2 flex justify-between text-gray-800">
+                        <span><strong>Keterangan Skor:</strong> 4 = Amat Baik (86-100%), 3 = Baik (71-85%), 2 = Cukup (56-70%), 1 = Kurang (≤55%)</span>
+                        <span>ID Arsip: <span id="a4-doc-id" class="font-mono">SUP-2026-001</span></span>
+                    </div>
+
+                    <!-- KOTAK CATATAN & REKOMENDASI -->
+                    <div class="border border-black p-2 mb-3 text-[9pt] leading-snug">
+                        <p class="font-bold underline mb-0.5">Catatan Hasil Observasi & Pembinaan:</p>
+                        <p id="a4-catatan" class="mb-1.5 min-h-[24px]">-</p>
+                        <p class="font-bold underline mb-0.5">Rekomendasi Tindak Lanjut:</p>
+                        <p id="a4-rekomendasi" class="min-h-[24px]">-</p>
+                    </div>
+
+                    <!-- KOLOM TANDA TANGAN RESMI -->
+                    <div class="grid grid-cols-2 gap-8 text-[9.5pt] mt-2 pt-1">
+                        <div class="text-center">
+                            <p class="mb-0.5">&nbsp;</p>
+                            <p>Guru yang Disupervisi,</p>
+                            <div class="h-14"></div>
+                            <p class="font-bold underline" id="a4-ttd-guru">............................................</p>
+                            <p class="text-[8.5pt]">NIP. <span id="a4-ttd-nip-guru">-</span></p>
+                        </div>
+                        <div class="text-center">
+                            <p class="mb-0.5">Mengetahui / Kepala Sekolah / Supervisor,</p>
+                            <p id="a4-ttd-tanggal-lokasi">Tanggal, ..............................</p>
+                            <div class="h-14"></div>
+                            <p class="font-bold underline" id="a4-ttd-kepsek">............................................</p>
+                            <p class="text-[8.5pt]">NIP. <span id="a4-ttd-nip-kepsek">-</span></p>
+                        </div>
+                    </div>
+
+                    <!-- FOOTER HALAMAN A4 -->
+                    <div class="absolute bottom-3 left-[15mm] right-[15mm] border-t border-gray-300 pt-1 flex justify-between text-[7.5pt] text-gray-500">
+                        <span>Dokumen Resmi Supervisi Akademik • Portal: https://supervisi-maju.vercel.app/</span>
+                        <span>Arsip Cloud: Google Drive Terintegrasi • Halaman 1 dari 1</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 3: DASHBOARD INTEGRASI & ARSIP GOOGLE DRIVE                       -->
+        <!-- ===================================================================== -->
+        <section id="tab-gdrive" class="no-print hidden space-y-6">
+            
+            <!-- Hero Banner Integrasi Google Drive & Website -->
+            <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 text-white rounded-2xl p-6 sm:p-8 shadow-lg relative overflow-hidden">
+                <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                    <div class="space-y-2.5 max-w-2xl">
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <span>Terhubung ke Folder Arsip Resmi Google Drive</span>
+                        </div>
+                        <h2 class="text-xl sm:text-2xl font-bold tracking-tight">Dashboard Integrasi & Penyimpanan Cloud Supervisi</h2>
+                        <p class="text-slate-300 text-xs sm:text-sm leading-relaxed">
+                            Seluruh laporan hasil supervisi format 1 lembar A4 dapat diunduh sebagai PDF resmi dan disimpan langsung ke folder Google Drive tujuan, atau dikirim otomatis melalui koneksi Webhook Google Apps Script.
+                        </p>
+                        <div class="pt-2 flex flex-wrap items-center gap-3 text-xs text-slate-300">
+                            <span class="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg">
+                                <i data-lucide="globe" class="w-3.5 h-3.5 text-blue-300"></i>
+                                Web: <a href="https://supervisi-maju.vercel.app/" target="_blank" class="underline hover:text-white">supervisi-maju.vercel.app</a>
+                            </span>
+                            <span class="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg">
+                                <i data-lucide="folder" class="w-3.5 h-3.5 text-emerald-300"></i>
+                                Folder ID: <code class="font-mono text-emerald-200">1cTEsjwgBCt6nEB18tk8MuHG-ylSPmFPb</code>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Tombol Aksi Utama Google Drive -->
+                    <div class="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
+                        <a href="https://drive.google.com/drive/folders/1cTEsjwgBCt6nEB18tk8MuHG-ylSPmFPb" target="_blank" rel="noopener noreferrer" class="px-5 py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm rounded-xl shadow-lg shadow-emerald-950/50 transition flex items-center justify-center gap-2.5">
+                            <i data-lucide="external-link" class="w-5 h-5"></i>
+                            <span>Buka Folder Google Drive</span>
+                        </a>
+                        <button onclick="openAppsScriptModal()" class="px-5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-semibold text-xs sm:text-sm rounded-xl border border-white/15 transition flex items-center justify-center gap-2">
+                            <i data-lucide="settings" class="w-4 h-4"></i>
+                            <span>Konfigurasi Kirim Otomatis (Apps Script)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Alur Kerja & Status Webhook -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Langkah 1-2-3 Pengarsipan -->
+                <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-bold text-sm text-slate-900 flex items-center gap-2">
+                            <i data-lucide="workflow" class="w-4 h-4 text-blue-600"></i>
+                            <span>Alur Simpan Laporan A4 ke Google Drive</span>
+                        </h3>
+                        <span class="text-xs text-slate-500">Standar Arsip Digital</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                            <span class="inline-block px-2 py-0.5 bg-blue-100 text-blue-700 font-bold text-xs rounded-md">Langkah 1</span>
+                            <h4 class="font-bold text-xs text-slate-800">Simpan ke Riwayat & PDF</h4>
+                            <p class="text-[11px] text-slate-600 leading-relaxed">Klik tombol <strong>"Simpan & Cetak PDF A4"</strong> untuk mengunduh lembar hasil supervisi dalam format PDF 1 halaman.</p>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                            <span class="inline-block px-2 py-0.5 bg-emerald-100 text-emerald-700 font-bold text-xs rounded-md">Langkah 2</span>
+                            <h4 class="font-bold text-xs text-slate-800">Unggah / Sinkron Drive</h4>
+                            <p class="text-[11px] text-slate-600 leading-relaxed">Klik <strong>"Buka Folder Google Drive"</strong> untuk mengunggah file PDF, atau aktifkan Webhook agar terkirim otomatis.</p>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+                            <span class="inline-block px-2 py-0.5 bg-indigo-100 text-indigo-700 font-bold text-xs rounded-md">Langkah 3</span>
+                            <h4 class="font-bold text-xs text-slate-800">Tandai Terunggah</h4>
+                            <p class="text-[11px] text-slate-600 leading-relaxed">Pantau status sinkronisasi setiap guru pada tabel arsip di bawah ini agar tidak ada laporan yang terlewat.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card Status Koneksi Webhook Apps Script -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="font-bold text-sm text-slate-900">Status Sinkronisasi Otomatis</h3>
+                            <span id="webhook-status-badge" class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-amber-50 text-amber-700 border border-amber-200">Mode Manual</span>
+                        </div>
+                        <p class="text-xs text-slate-500 leading-relaxed">
+                            Gunakan URL Google Apps Script Web App jika ingin tombol <strong>"Kirim ke Drive"</strong> langsung membuat dokumen laporan di folder Google Drive Anda secara otomatis.
+                        </p>
+                    </div>
+                    <div class="space-y-2">
+                        <input type="url" id="inp-webhook-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none">
+                        <div class="flex gap-2">
+                            <button onclick="saveWebhookUrl()" class="flex-1 py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition">
+                                Simpan URL Script
+                            </button>
+                            <button onclick="openAppsScriptModal()" class="py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition">
+                                Lihat Kode
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabel Riwayat & Arsip Laporan Supervisi -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="font-bold text-sm text-slate-900">Daftar Arsip Laporan Penilaian Supervisi</h3>
+                        <p class="text-xs text-slate-500">Data tersimpan di browser perangkat ini dan siap disinkronkan ke Google Drive.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="saveToArchiveAndDrive()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition flex items-center gap-1.5">
+                            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                            <span>Simpan Penilaian Aktif ke Arsip</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50/70 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                                <th class="py-3 px-4">Tanggal & ID</th>
+                                <th class="py-3 px-4">Nama Guru & Mapel</th>
+                                <th class="py-3 px-4 text-center">Skor / Nilai</th>
+                                <th class="py-3 px-4 text-center">Predikat</th>
+                                <th class="py-3 px-4 text-center">Status Google Drive</th>
+                                <th class="py-3 px-4 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="archive-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
+                            <!-- Diisi dinamis oleh JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer Aplikasi -->
+    <footer class="no-print bg-white border-t border-slate-200 py-4 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <p>&copy; 2026 <strong>Supervisi Maju</strong> — Sistem Supervisi Akademik Digital & Pelaporan A4.</p>
+            <div class="flex items-center gap-4">
+                <a href="https://supervisi-maju.vercel.app/" target="_blank" rel="noopener noreferrer" class="hover:text-blue-600 transition">Portal Utama</a>
+                <span>•</span>
+                <a href="https://drive.google.com/drive/folders/1cTEsjwgBCt6nEB18tk8MuHG-ylSPmFPb" target="_blank" rel="noopener noreferrer" class="text-emerald-600 font-medium hover:underline">Folder Arsip Google Drive</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL BANTUAN KODE GOOGLE APPS SCRIPT (INTEGRASI OTOMATIS DRIVE)      -->
+    <!-- ===================================================================== -->
+    <div id="modal-apps-script" class="no-print fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="code-2" class="w-5 h-5 text-emerald-600"></i>
+                    <h3 class="font-bold text-sm sm:text-base text-slate-900">Integrasi Otomatis Google Drive (Google Apps Script)</h3>
+                </div>
+                <button onclick="closeAppsScriptModal()" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-600">
+                <p>Agar tombol <strong>"Kirim ke Drive"</strong> dapat otomatis membuat file Dokumen/PDF laporan supervisi langsung di dalam folder Google Drive Anda (<code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800">1cTEsjwgBCt6nEB18tk8MuHG-ylSPmFPb</code>), ikuti langkah berikut:</p>
+                <ol class="list-decimal list-inside space-y-1.5 text-xs text-slate-700 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <li>Buka <strong>script.google.com</strong> menggunakan akun Google pemilik folder Drive tersebut.</li>
+                    <li>Buat <strong>Project Baru</strong>, hapus kode bawaan, lalu salin & tempel kode di bawah ini.</li>
+                    <li>Klik <strong>Deploy &rarr; New Deployment &rarr; Web App</strong>.</li>
+                    <li>Set <em>Execute as:</em> <strong>Me</strong> dan <em>Who has access:</em> <strong>Anyone</strong>, lalu klik Deploy.</li>
+                    <li>Salin <strong>Web App URL</strong> yang muncul dan tempelkan ke kolom <em>URL Script</em> di Dashboard Integrasi.</li>
+                </ol>
+                <div class="relative">
+                    <button onclick="copyAppsScriptCode()" class="absolute top-2.5 right-2.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg shadow flex items-center gap-1.5 transition">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        <span>Salin Kode</span>
+                    </button>
+                    <pre id="apps-script-code" class="bg-slate-900 text-emerald-300 p-4 rounded-xl text-[11px] font-mono overflow-x-auto leading-relaxed">function doPost(e) {
+  try {
+    var folderId = "1cTEsjwgBCt6nEB18tk8MuHG-ylSPmFPb";
+    var folder = DriveApp.getFolderById(folderId);
+    var data = JSON.parse(e.postData.contents);
+    
+    var fileName = "Laporan_Supervisi_" + (data.guru || "Guru").replace(/\s+/g, "_") + "_" + (data.tanggal || "");
+    var htmlContent = data.htmlReport || "<h1>Laporan Supervisi</h1>";
+    
+    // Konversi HTML Laporan menjadi Blob PDF dan simpan langsung ke Folder Drive
+    var blob = Utilities.newBlob(htmlContent, "text/html", fileName + ".html");
+    var pdfBlob = blob.getAs("application/pdf").setName(fileName + ".pdf");
+    var file = folder.createFile(pdfBlob);
+    
+    return ContentService.createTextOutput(JSON.stringify({
+      status: "success",
+      fileUrl: file.getUrl(),
+      fileName: file.getName()
+    })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: "error",
+      message: err.toString()
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+}</pre>
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+                <button onclick="closeAppsScriptModal()" class="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-xl">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- LOGIKA JAVASCRIPT APLIKASI SUPERVISI MAJU                             -->
+    <!-- ===================================================================== -->
+    <script>
+        // 1. DATA INSTRUMEN SUPERVISI AKADEMIK (15 Indikator Terstruktur agar Pas 1 Lembar A4)
+        const INSTRUMENT_DATA = [
+            {
+                category: "A. PERENCANAAN PEMBELAJARAN (MODUL AJAR / RPP)",
+                items: [
+                    { id: "a1", text: "Perumusan Capaian Pembelajaran (CP) & Tujuan Pembelajaran (TP) yang terukur" },
+                    { id: "a2", text: "Pengembangan materi ajar yang sistematis, kontekstual, dan sesuai fase peserta didik" },
+                    { id: "a3", text: "Pemilihan model, metode, dan strategi pembelajaran berdiferensiasi" },
+                    { id: "a4", text: "Perencanaan media pembelajaran, sumber belajar, dan pemanfaatan teknologi digital" },
+                    { id: "a5", text: "Penyusunan instrumen asesmen diagnostik, formatif, dan sumatif" }
+                ]
+            },
+            {
+                category: "B. PELAKSANAAN PEMBELAJARAN (OBSERVASI KELAS)",
+                items: [
+                    { id: "b1", text: "Kegiatan pendahuluan: apersepsi, motivasi, dan penyampaian tujuan pembelajaran" },
+                    { id: "b2", text: "Penguasaan materi pelajaran dan kemampuan mengaitkan dengan kehidupan nyata" },
+                    { id: "b3", text: "Penerapan pembelajaran aktif, interaktif, kolaboratif, dan berpusat pada siswa" },
+                    { id: "b4", text: "Keterampilan menggunakan media/alat bantu pembelajaran secara efektif" },
+                    { id: "b5", text: "Pengelolaan kelas, komunikasi efektif, serta pemberian penguatan positif" },
+                    { id: "b6", text: "Kegiatan penutup: refleksi pembelajaran, penyimpulan, dan tindak lanjut" }
+                ]
+            },
+            {
+                category: "C. PENILAIAN & EVALUASI HASIL BELAJAR",
+                items: [
+                    { id: "c1", text: "Pelaksanaan asesmen otentik selama proses pembelajaran berlangsung" },
+                    { id: "c2", text: "Kesesuaian teknik dan instrumen penilaian dengan tujuan pembelajaran" },
+                    { id: "c3", text: "Pemberian umpan balik (feedback) konstruktif terhadap hasil kerja siswa" },
+                    { id: "c4", text: "Analisis hasil evaluasi untuk program remedial dan pengayaan" }
+                ]
+            }
+        ];
+
+        // State Skor Instrumen (Default 0 / belum dinilai atau bisa langsung dipilih)
+        let scores = {};
+        let archiveList = [];
+        const GOOGLE_DRIVE_FOLDER_URL = "https://drive.google.com/drive/folders/1cTEsjwgBCt6nEB18tk8MuHG-ylSPmFPb";
+
+        // Inisialisasi Aplikasi saat DOM dimuat
+        document.addEventListener("DOMContentLoaded", () => {
+            // Set tanggal hari ini
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById("inp-tanggal").value = today;
+
+            // Inisialisasi skor awal ke 3 (Baik) agar pratinjau langsung terlihat representatif
+            INSTRUMENT_DATA.forEach(group => {
+                group.items.forEach(item => {
+                    scores[item.id] = 3;
+                });
+            });
+
+            // Muat arsip & webhook dari localStorage
+            loadStorageData();
+
+            // Render Form Instrumen & Laporan A4
+            renderInstrumentForm();
+            updateReport();
+            renderArchiveTable();
+
+            // Aktifkan Ikon Lucide
+            lucide.createIcons();
+        });
+
+        // Fungsi Navigasi Tab
+        function switchTab(tabName) {
+            const tabs = ['input', 'laporan', 'gdrive'];
+            tabs.forEach(t => {
+                const section = document.getElementById(`tab-${t}`);
+                const btn = document.getElementById(`btn-tab-${t}`);
+                if (t === tabName) {
+                    section.classList.remove('hidden');
+                    btn.className = "tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-blue-600 shadow-sm whitespace-nowrap";
+                } else {
+                    section.classList.add('hidden');
+                    btn.className = "tab-btn flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all whitespace-nowrap";
+                }
+            });
+            if (tabName === 'laporan') {
+                updateReport();
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Render Form Instrumen Penilaian
+        function renderInstrumentForm() {
+            const container = document.getElementById("instrument-form-container");
+            container.innerHTML = "";
+            let globalNo = 1;
+
+            INSTRUMENT_DATA.forEach((group) => {
+                const groupDiv = document.createElement("div");
+                groupDiv.className = "space-y-2.5";
+
+                const header = document.createElement("h3");
+                header.className = "text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-50/80 px-3 py-2 rounded-xl border border-blue-100";
+                header.textContent = group.category;
+                groupDiv.appendChild(header);
+
+                const listDiv = document.createElement("div");
+                listDiv.className = "divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden";
+
+                group.items.forEach((item) => {
+                    const row = document.createElement("div");
+                    row.className = "p-3 bg-white hover:bg-slate-50/80 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3";
+                    
+                    const labelText = document.createElement("div");
+                    labelText.className = "text-xs sm:text-sm text-slate-700 flex items-start gap-2";
+                    labelText.innerHTML = `<span class="font-bold text-slate-400 min-w-[20px]">${globalNo}.</span><span>${item.text}</span>`;
+
+                    const btnGroup = document.createElement("div");
+                    btnGroup.className = "flex items-center gap-1.5 shrink-0 self-end sm:self-center";
+
+                    [1, 2, 3, 4].forEach(val => {
+                        const isSelected = scores[item.id] === val;
+                        const btn = document.createElement("button");
+                        btn.type = "button";
+                        btn.textContent = val;
+                        btn.title = getScoreLabel(val);
+                        btn.className = `w-9 h-9 rounded-lg text-xs font-bold border transition-all ${
+                            isSelected 
+                            ? getScoreColorClass(val) 
+                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                        }`;
+                        btn.onclick = () => {
+                            scores[item.id] = val;
+                            renderInstrumentForm();
+                            updateReport();
+                        };
+                        btnGroup.appendChild(btn);
+                    });
+
+                    row.appendChild(labelText);
+                    row.appendChild(btnGroup);
+                    listDiv.appendChild(row);
+                    globalNo++;
+                });
+
+                groupDiv.appendChild(listDiv);
+                container.appendChild(groupDiv);
+            });
+        }
+
+        function getScoreColorClass(val) {
+            switch(val) {
+                case 4: return "bg-emerald-600 text-white border-emerald-600 shadow-sm";
+                case 3: return "bg-blue-600 text-white border-blue-600 shadow-sm";
+                case 2: return "bg-amber-500 text-white border-amber-500 shadow-sm";
+                case 1: return "bg-rose-600 text-white border-rose-600 shadow-sm";
+                default: return "bg-slate-100 text-slate-600";
+            }
+        }
+
+        function getScoreLabel(val) {
+            switch(val) {
+                case 4: return "Amat Baik";
+                case 3: return "Baik";
+                case 2: return "Cukup";
+                case 1: return "Kurang";
+                default: return "-";
+            }
+        }
+
+        function setAllScores(val) {
+            Object.keys(scores).forEach(k => scores[k] = val);
+            renderInstrumentForm();
+            updateReport();
+            showToast(`Seluruh aspek instrumen diatur ke skor ${val} (${getScoreLabel(val)}).`, "info");
+        }
+
+        // Hitung Nilai, Predikat & Perbarui Tampilan Kertas A4 secara Real-time
+        function updateReport() {
+            // 1. Hitung Skor Total
+            let totalSkor = 0;
+            let totalItem = 0;
+            INSTRUMENT_DATA.forEach(group => {
+                group.items.forEach(item => {
+                    totalSkor += (scores[item.id] || 0);
+                    totalItem++;
+                });
+            });
+
+            const maxSkor = totalItem * 4;
+            const persen = maxSkor > 0 ? ((totalSkor / maxSkor) * 100) : 0;
+            const persenFixed = persen.toFixed(1);
+
+            // Tentukan Predikat & Rekomendasi Otomatis
+            let predikat = "Kurang";
+            let autoCatatan = "Perencanaan dan pelaksanaan pembelajaran masih memerlukan pendampingan intensif pada penyusunan perangkat ajar dan pengelolaan kelas.";
+            let autoRekomendasi = "Mengikuti klinik pembelajaran bersama tim pengembang kurikulum sekolah dan melakukan observasi sejawat (peer coaching).";
+
+            if (persen >= 86) {
+                predikat = "Amat Baik";
+                autoCatatan = "Perangkat pembelajaran sangat lengkap, pelaksanaan pembelajaran interaktif, berdiferensiasi, dan memanfaatkan media secara optimal.";
+                autoRekomendasi = "Pertahankan kinerja unggul dan bagikan praktik baik (best practice) dalam komunitas belajar (Kombel) sekolah.";
+            } else if (persen >= 71) {
+                predikat = "Baik";
+                autoCatatan = "Perencanaan dan pelaksanaan pembelajaran telah berjalan sesuai alur tujuan pembelajaran dengan partisipasi siswa yang baik.";
+                autoRekomendasi = "Tingkatkan variasi asesmen formatif dan pemanfaatan media pembelajaran digital interaktif pada pertemuan berikutnya.";
+            } else if (persen >= 56) {
+                predikat = "Cukup";
+                autoCatatan = "Komponen dasar pembelajaran sudah terlaksana, namun perlu penguatan pada strategi pembelajaran aktif dan umpan balik siswa.";
+                autoRekomendasi = "Melakukan revisi modul ajar khususnya pada langkah kegiatan inti dan instrumen evaluasi pembelajaran.";
+            }
+
+            // Update KPI Cards di Tab 1
+            document.getElementById("kpi-skor").textContent = totalSkor;
+            document.getElementById("kpi-max").textContent = maxSkor;
+            document.getElementById("kpi-persen").textContent = `${persenFixed}%`;
+            document.getElementById("kpi-predikat").textContent = predikat;
+
+            // Update Catatan Otomatis jika checkbox aktif
+            const isAuto = document.getElementById("chk-auto-rekomendasi").checked;
+            const catatanEl = document.getElementById("inp-catatan");
+            const rekomEl = document.getElementById("inp-rekomendasi");
+
+            if (isAuto) {
+                catatanEl.value = autoCatatan;
+                rekomEl.value = autoRekomendasi;
+            }
+
+            // 2. Sinkronisasi ke Lembar Kertas A4
+            const instansi = document.getElementById("inp-instansi").value || "PEMERINTAH PROVINSI / DINAS PENDIDIKAN";
+            const sekolah = document.getElementById("inp-sekolah").value || "NAMA SATUAN PENDIDIKAN";
+            const alamat = document.getElementById("inp-alamat").value || "-";
+            const guru = document.getElementById("inp-guru").value || "............................................";
+            const nipGuru = document.getElementById("inp-nip-guru").value || "-";
+            const pangkat = document.getElementById("inp-pangkat").value || "-";
+            const mapel = document.getElementById("inp-mapel").value || "-";
+            const kelas = document.getElementById("inp-kelas").value || "-";
+            const tapel = document.getElementById("inp-tapel").value || "2026 / 2027";
+            const kepsek = document.getElementById("inp-kepsek").value || "............................................";
+            const nipKepsek = document.getElementById("inp-nip-kepsek").value || "-";
+            const rawTanggal = document.getElementById("inp-tanggal").value;
+
+            const formattedDate = formatTanggalIndonesia(rawTanggal);
+
+            document.getElementById("a4-instansi").textContent = instansi;
+            document.getElementById("a4-sekolah").textContent = sekolah;
+            document.getElementById("a4-alamat").textContent = alamat;
+            document.getElementById("a4-tapel").textContent = tapel;
+
+            document.getElementById("a4-guru").textContent = guru;
+            document.getElementById("a4-nip-guru").textContent = nipGuru;
+            document.getElementById("a4-pangkat").textContent = pangkat;
+            document.getElementById("a4-mapel").textContent = mapel;
+            document.getElementById("a4-kelas").textContent = kelas;
+            document.getElementById("a4-tanggal").textContent = formattedDate;
+
+            document.getElementById("a4-catatan").textContent = catatanEl.value || "-";
+            document.getElementById("a4-rekomendasi").textContent = rekomEl.value || "-";
+
+            document.getElementById("a4-ttd-guru").textContent = guru;
+            document.getElementById("a4-ttd-nip-guru").textContent = nipGuru;
+            document.getElementById("a4-ttd-kepsek").textContent = kepsek;
+            document.getElementById("a4-ttd-nip-kepsek").textContent = nipKepsek;
+            document.getElementById("a4-ttd-tanggal-lokasi").textContent = formattedDate;
+
+            // Render Baris Tabel Instrumen di Lembar A4
+            const tbody = document.getElementById("a4-table-body");
+            tbody.innerHTML = "";
+            let no = 1;
+
+            INSTRUMENT_DATA.forEach(group => {
+                // Header Kategori di Tabel A4
+                const catRow = document.createElement("tr");
+                catRow.className = "bg-gray-100 font-bold";
+                catRow.innerHTML = `<td colspan="5" class="border border-black py-0.5 px-2 text-[8.5pt]">${group.category}</td>`;
+                tbody.appendChild(catRow);
+
+                group.items.forEach(item => {
+                    const s = scores[item.id] || 0;
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `
+                        <td class="border border-black py-0.5 px-1 text-center">${no++}</td>
+                        <td class="border border-black py-0.5 px-2">${item.text}</td>
+                        <td class="border border-black py-0.5 px-1 text-center">4</td>
+                        <td class="border border-black py-0.5 px-1 text-center font-bold">${s}</td>
+                        <td class="border border-black py-0.5 px-1 text-center text-[8pt]">${getScoreLabel(s)}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            });
+
+            document.getElementById("a4-total-max").textContent = maxSkor;
+            document.getElementById("a4-total-skor").textContent = totalSkor;
+            document.getElementById("a4-persen-cell").textContent = `${persenFixed}%`;
+            document.getElementById("a4-predikat-cell").textContent = `${persenFixed} (${predikat.toUpperCase()})`;
+
+            return {
+                id: `SUP-${Date.now().toString().slice(-6)}`,
+                tanggal: formattedDate,
+                rawTanggal,
+                guru: document.getElementById("inp-guru").value.trim(),
+                nipGuru,
+                pangkat,
+                mapel: document.getElementById("inp-mapel").value.trim(),
+                kelas,
+                kepsek,
+                nipKepsek,
+                totalSkor,
+                maxSkor,
+                persen: persenFixed,
+                predikat,
+                catatan: catatanEl.value,
+                rekomendasi: rekomEl.value,
+                scores: { ...scores }
+            };
+        }
+
+        function formatTanggalIndonesia(dateStr) {
+            if (!dateStr) return "-";
+            const bulan = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+            const parts = dateStr.split("-");
+            if (parts.length !== 3) return dateStr;
+            return `${parseInt(parts[2], 10)} ${bulan[parseInt(parts[1], 10) - 1]} ${parts[0]}`;
+        }
+
+        // Isi Contoh Data Cepat untuk Pengujian
+        function fillDemoData() {
+            document.getElementById("inp-guru").value = "Drs. Ahmad Fauzi, M.Pd.";
+            document.getElementById("inp-nip-guru").value = "19850412 201001 1 009";
+            document.getElementById("inp-pangkat").value = "Pembina / IV.a";
+            document.getElementById("inp-mapel").value = "Matematika Tingkat Lanjut";
+            document.getElementById("inp-kelas").value = "XI IPA 2 / Ganjil";
+            document.getElementById("inp-kepsek").value = "Hj. Siti Aminah, S.Pd., M.M.";
+            document.getElementById("inp-nip-kepsek").value = "19720817 199802 2 003";
+
+            const sampleScores = { a1: 4, a2: 4, a3: 3, a4: 4, a5: 3, b1: 4, b2: 4, b3: 3, b4: 4, b5: 4, b6: 3, c1: 3, c2: 4, c3: 3, c4: 3 };
+            scores = { ...sampleScores };
+            renderInstrumentForm();
+            updateReport();
+            showToast("Contoh data supervisi guru berhasil dimuat.", "success");
+        }
+
+        function resetForm() {
+            document.getElementById("inp-guru").value = "";
+            document.getElementById("inp-nip-guru").value = "";
+            document.getElementById("inp-pangkat").value = "";
+            document.getElementById("inp-mapel").value = "";
+            document.getElementById("inp-kelas").value = "";
+            Object.keys(scores).forEach(k => scores[k] = 3);
+            renderInstrumentForm();
+            updateReport();
+            showToast("Formulir penilaian telah diatur ulang.", "info");
+        }
+
+        // Pratinjau Lembar A4
+        function saveAndPreviewA4() {
+            const data = updateReport();
+            document.getElementById("a4-doc-id").textContent = data.id;
+            switchTab('laporan');
+        }
+
+        // Cetak / Simpan PDF 1 Lembar A4
+        function printA4Report() {
+            updateReport();
+            window.print();
+        }
+
+        // Simpan ke Arsip Lokal & Kirim/Buka Google Drive
+        async function saveToArchiveAndDrive() {
+            const data = updateReport();
+            if (!data.guru) {
+                showToast("Mohon isi Nama Guru yang disupervisi terlebih dahulu.", "error");
+                document.getElementById("inp-guru").focus();
+                return;
+            }
+
+            data.syncedDrive = false;
+            data.driveUrl = GOOGLE_DRIVE_FOLDER_URL;
+
+            // Cek apakah Webhook Google Apps Script dikonfigurasi
+            const webhookUrl = localStorage.getItem("supervisi_webhook_url");
+            if (webhookUrl && webhookUrl.startsWith("https://script.google.com")) {
+                showToast("Mengirim laporan PDF otomatis ke folder Google Drive...", "info");
+                try {
+                    const sheetHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{font-family:'Times New Roman',serif;font-size:10pt;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #000;padding:4px;}</style></head><body>${document.getElementById("a4-sheet").innerHTML}</body></html>`;
+                    
+                    const response = await fetch(webhookUrl, {
+                        method: "POST",
+                        mode: "no-cors",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            guru: data.guru,
+                            mapel: data.mapel,
+                            tanggal: data.rawTanggal,
+                            predikat: data.predikat,
+                            htmlReport: sheetHtml
+                        })
+                    });
+                    data.syncedDrive = true;
+                    showToast("Laporan berhasil dikirim ke antrean Google Drive!", "success");
+                } catch (err) {
+                    showToast("Gagal terhubung ke Webhook. Dialihkan ke pengunggahan manual Drive.", "error");
+                }
+            } else {
+                showToast("Laporan tersimpan di Arsip. Silakan Cetak PDF & unggah ke Google Drive.", "success");
+            }
+
+            archiveList.unshift(data);
+            saveStorageData();
+            renderArchiveTable();
+            switchTab('gdrive');
+        }
+
+        function saveAndOpenDrive() {
+            saveToArchiveAndDrive();
+            window.open(GOOGLE_DRIVE_FOLDER_URL, "_blank", "noopener,noreferrer");
+        }
+
+        // Manajemen LocalStorage Arsip & Webhook
+        function loadStorageData() {
+            try {
+                const saved = localStorage.getItem("supervisi_maju_archives");
+                if (saved) archiveList = JSON.parse(saved);
+
+                const savedWebhook = localStorage.getItem("supervisi_webhook_url");
+                if (savedWebhook) {
+                    document.getElementById("inp-webhook-url").value = savedWebhook;
+                    updateWebhookBadge(true);
+                }
+            } catch (e) {
+                console.error("Gagal memuat penyimpanan lokal:", e);
+            }
+        }
+
+        function saveStorageData() {
+            localStorage.setItem("supervisi_maju_archives", JSON.stringify(archiveList));
+            document.getElementById("badge-arsip-count").textContent = archiveList.length;
+        }
+
+        function saveWebhookUrl() {
+            const url = document.getElementById("inp-webhook-url").value.trim();
+            if (!url) {
+                localStorage.removeItem("supervisi_webhook_url");
+                updateWebhookBadge(false);
+                showToast("URL Webhook dihapus. Menggunakan mode manual Google Drive.", "info");
+                return;
+            }
+            if (!url.startsWith("https://script.google.com")) {
+                showToast("URL tidak valid. Harus diawali https://script.google.com/...", "error");
+                return;
+            }
+            localStorage.setItem("supervisi_webhook_url", url);
+            updateWebhookBadge(true);
+            showToast("URL Google Apps Script berhasil disimpan!", "success");
+        }
+
+        function updateWebhookBadge(active) {
+            const badge = document.getElementById("webhook-status-badge");
+            if (active) {
+                badge.textContent = "Otomatis Aktif";
+                badge.className = "px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200";
+            } else {
+                badge.textContent = "Mode Manual";
+                badge.className = "px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-amber-50 text-amber-700 border border-amber-200";
+            }
+        }
+
+        // Render Tabel Arsip di Tab 3
+        function renderArchiveTable() {
+            const tbody = document.getElementById("archive-table-body");
+            document.getElementById("badge-arsip-count").textContent = archiveList.length;
+
+            if (archiveList.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-10 px-4 text-center text-slate-400">
+                            <p class="font-medium text-slate-600 mb-1">Belum ada arsip laporan tersimpan</p>
+                            <p class="text-xs">Silakan isi penilaian pada Tab 1 lalu klik <strong>"Simpan & Hubungkan ke Drive"</strong>.</p>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = "";
+            archiveList.forEach((item, idx) => {
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-slate-50 transition";
+
+                const statusBadge = item.syncedDrive
+                    ? `<button onclick="toggleSyncStatus(${idx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200" title="Klik untuk ubah status"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Terunggah di Drive</button>`
+                    : `<button onclick="toggleSyncStatus(${idx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100" title="Klik jika sudah diunggah ke Drive"><i data-lucide="clock" class="w-3.5 h-3.5"></i> Siap Unggah Drive</button>`;
+
+                tr.innerHTML = `
+                    <td class="py-3 px-4">
+                        <div class="font-semibold text-slate-800">${item.tanggal}</div>
+                        <div class="text-[11px] font-mono text-slate-400">${item.id}</div>
+                    </td>
+                    <td class="py-3 px-4">
+                        <div class="font-bold text-slate-900">${item.guru}</div>
+                        <div class="text-xs text-slate-500">${item.mapel || '-'} • ${item.kelas || '-'}</div>
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        <span class="font-bold text-slate-800">${item.totalSkor}/${item.maxSkor}</span>
+                        <span class="block text-[11px] text-blue-600 font-semibold">${item.persen}%</span>
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-800">${item.predikat}</span>
+                    </td>
+                    <td class="py-3 px-4 text-center">${statusBadge}</td>
+                    <td class="py-3 px-4 text-right">
+                        <div class="inline-flex items-center gap-1.5">
+                            <button onclick="loadArchiveToA4(${idx})" class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-semibold transition" title="Buka Lembar A4">
+                                Lembar A4
+                            </button>
+                            <a href="${GOOGLE_DRIVE_FOLDER_URL}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-xs font-semibold transition" title="Buka Folder Google Drive">
+                                Drive
+                            </a>
+                            <button onclick="deleteArchive(${idx})" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition" title="Hapus Arsip">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            lucide.createIcons();
+        }
+
+        function toggleSyncStatus(idx) {
+            archiveList[idx].syncedDrive = !archiveList[idx].syncedDrive;
+            saveStorageData();
+            renderArchiveTable();
+            showToast(archiveList[idx].syncedDrive ? "Ditandai sudah terunggah di Google Drive." : "Status diubah ke Siap Unggah.", "info");
+        }
+
+        function loadArchiveToA4(idx) {
+            const item = archiveList[idx];
+            document.getElementById("inp-guru").value = item.guru || "";
+            document.getElementById("inp-nip-guru").value = item.nipGuru || "";
+            document.getElementById("inp-pangkat").value = item.pangkat || "";
+            document.getElementById("inp-mapel").value = item.mapel || "";
+            document.getElementById("inp-kelas").value = item.kelas || "";
+            document.getElementById("inp-tanggal").value = item.rawTanggal || "";
+            document.getElementById("inp-kepsek").value = item.kepsek || "";
+            document.getElementById("inp-nip-kepsek").value = item.nipKepsek || "";
+            document.getElementById("chk-auto-rekomendasi").checked = false;
+            document.getElementById("inp-catatan").value = item.catatan || "";
+            document.getElementById("inp-rekomendasi").value = item.rekomendasi || "";
+
+            if (item.scores) {
+                scores = { ...item.scores };
+            }
+            renderInstrumentForm();
+            updateReport();
+            document.getElementById("a4-doc-id").textContent = item.id;
+            switchTab('laporan');
+        }
+
+        function deleteArchive(idx) {
+            archiveList.splice(idx, 1);
+            saveStorageData();
+            renderArchiveTable();
+            showToast("Arsip laporan dihapus dari daftar lokal.", "info");
+        }
+
+        // Modal Apps Script
+        function openAppsScriptModal() {
+            document.getElementById("modal-apps-script").classList.remove("hidden");
+        }
+        function closeAppsScriptModal() {
+            document.getElementById("modal-apps-script").classList.add("hidden");
+        }
+        function copyAppsScriptCode() {
+            const codeText = document.getElementById("apps-script-code").textContent;
+            const textarea = document.createElement("textarea");
+            textarea.value = codeText;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand("copy");
+            document.body.removeChild(textarea);
+            showToast("Kode Google Apps Script berhasil disalin ke clipboard!", "success");
+        }
+
+        // Toast Notification (Pengganti alert)
+        function showToast(message, type = "info") {
+            const container = document.getElementById("toast-container");
+            const toast = document.createElement("div");
+            
+            const colors = {
+                success: "bg-emerald-900 text-white border-emerald-700",
+                error: "bg-rose-900 text-white border-rose-700",
+                info: "bg-slate-900 text-white border-slate-700"
+            };
+
+            toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium flex items-center justify-between gap-3 transition-all transform translate-y-0 opacity-100 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<span>${message}</span>`;
+
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = "0";
+                toast.style.transform = "translateY(10px)";
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
